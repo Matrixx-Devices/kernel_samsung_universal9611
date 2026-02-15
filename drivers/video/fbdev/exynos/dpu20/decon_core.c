@@ -2344,8 +2344,11 @@ end:
 #if defined(CONFIG_SUPPORT_LEGACY_FENCE)
 	decon_signal_fence(decon);
 #else
-	decon_signal_fence(regs->retire_fence);
-	dma_fence_put(regs->retire_fence);
+	if (regs->retire_fence) {
+	    decon_signal_fence(regs->retire_fence);
+	    dma_fence_put(regs->retire_fence);
+	    regs->retire_fence = NULL;
+	}
 #endif
 
 	decon_systrace(decon, 'E', "decon_update_regs", 0);
@@ -2442,6 +2445,14 @@ int decon_update_last_regs(struct decon_device *decon,
 
 end:
 	DPU_EVENT_LOG(DPU_EVT_FENCE_RELEASE, &decon->sd, ktime_set(0, 0));
+
+#if !defined(CONFIG_SUPPORT_LEGACY_FENCE)
+    if (regs->retire_fence) {
+	decon_signal_fence(regs->retire_fence);
+	dma_fence_put(regs->retire_fence);
+	regs->retire_fence = NULL;
+    }
+#endif
 
 #if defined(CONFIG_EXYNOS_AFBC_DEBUG)
 	decon_save_afbc_enabled_win_id(decon, regs);
